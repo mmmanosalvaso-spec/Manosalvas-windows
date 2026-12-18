@@ -1,0 +1,15 @@
+# RetroOS 98/XP
+
+Aplicación web local basada en el archivo HTML proporcionado.
+
+## Cómo abrir
+1. Descomprime `RetroOS_98_XP.zip`.
+2. Abre la carpeta `RetroOS_98_XP`.
+3. Haz doble clic en `index.html` para abrirlo con Chrome, Edge o Firefox.
+
+## Requisitos
+- Navegador moderno.
+- Conexión a Internet para cargar Tailwind CSS y las fuentes de Google indicadas en el HTML.
+- No requiere instalación ni servidor para el uso normal.
+
+Los datos y ajustes que la aplicación guarda se almacenan en el navegador mediante `localStorage`.

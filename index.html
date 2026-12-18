@@ -1,0 +1,2143 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>RetroOS 98/XP - Sistema Operativo Web</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+      --font-mono: 'Fira Code', monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+
+    input, textarea, .selectable {
+      user-select: text;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: var(--font-sans);
+      background-color: #000;
+    }
+
+    /* Estilos para temas */
+    .theme-light {
+      --win-bg: #f1f5f9;
+      --win-surface: #ffffff;
+      --win-text: #0f172a;
+      --win-muted: #64748b;
+      --win-border: #cbd5e1;
+      --win-border-dark: #94a3b8;
+      --taskbar-bg: rgba(241, 245, 249, 0.92);
+      --taskbar-border: #cbd5e1;
+      --title-active: linear-gradient(90deg, #003399 0%, #2563eb 60%, #60a5fa 100%);
+      --title-inactive: linear-gradient(90deg, #64748b 0%, #94a3b8 100%);
+      --start-btn: linear-gradient(180deg, #22c55e 0%, #15803d 100%);
+      --btn-bg: #e2e8f0;
+      --btn-hover: #cbd5e1;
+    }
+
+    .theme-dark {
+      --win-bg: #1e293b;
+      --win-surface: #0f172a;
+      --win-text: #f1f5f9;
+      --win-muted: #94a3b8;
+      --win-border: #334155;
+      --win-border-dark: #020617;
+      --taskbar-bg: rgba(15, 23, 42, 0.94);
+      --taskbar-border: #334155;
+      --title-active: linear-gradient(90deg, #0f172a 0%, #1e40af 55%, #3b82f6 100%);
+      --title-inactive: linear-gradient(90deg, #1e293b 0%, #334155 100%);
+      --start-btn: linear-gradient(180deg, #16a34a 0%, #14532d 100%);
+      --btn-bg: #334155;
+      --btn-hover: #475569;
+    }
+
+    /* Fondos de pantalla */
+    .wp-bliss {
+      background:
+        radial-gradient(ellipse at 50% 105%, #4d9e3f 0%, #2d7a2b 40%, transparent 41%),
+        radial-gradient(ellipse at 85% 98%, #65b849 0%, #3a8d35 35%, transparent 36%),
+        radial-gradient(ellipse at 15% 100%, #58aa43 0%, #296b27 32%, transparent 33%),
+        linear-gradient(180deg, #1c6ed5 0%, #5ca8f5 48%, #a6d5fa 70%, #d8ecfc 100%);
+    }
+    .wp-teal98 {
+      background: linear-gradient(135deg, #008080 0%, #006666 50%, #004d4d 100%);
+    }
+    .wp-sunset {
+      background: linear-gradient(135deg, #312e81 0%, #7e22ce 40%, #ec4899 75%, #fb923c 100%);
+    }
+    .wp-midnight {
+      background: radial-gradient(circle at 20% 20%, #1e3a8a 0%, #0f172a 50%, #020617 100%);
+    }
+    .wp-cyber {
+      background: linear-gradient(160deg, #090d16 0%, #0d2b2b 50%, #064e3b 100%);
+    }
+
+    /* Animaciones */
+    @keyframes winOpen {
+      from { opacity: 0; transform: scale(0.94) translateY(8px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    .animate-win-open {
+      animation: winOpen 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .animate-fade-in {
+      animation: fadeIn 0.25s ease-out;
+    }
+
+    /* Ventanas */
+    .os-window {
+      position: absolute;
+      display: flex;
+      flex-direction: column;
+      background: var(--win-bg);
+      color: var(--win-text);
+      border: 2px solid var(--win-border);
+      border-radius: 8px 8px 4px 4px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.38), 0 0 0 1px rgba(255, 255, 255, 0.15) inset;
+      overflow: hidden;
+      min-width: 240px;
+      min-height: 160px;
+    }
+    .os-window.minimized {
+      display: none !important;
+    }
+    .os-window.maximized {
+      top: 0 !important;
+      left: 0 !important;
+      width: 100% !important;
+      height: calc(100% - 44px) !important;
+      border-radius: 0 !important;
+      border-width: 0;
+    }
+    .win-titlebar {
+      height: 30px;
+      min-height: 30px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 6px 0 10px;
+      background: var(--title-inactive);
+      color: #fff;
+      cursor: move;
+      font-size: 12px;
+      font-weight: 600;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+    }
+    .os-window.active .win-titlebar {
+      background: var(--title-active);
+    }
+    .win-ctrl-btn {
+      width: 22px;
+      height: 20px;
+      border-radius: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(255, 255, 255, 0.18);
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      color: #fff;
+      font-size: 11px;
+      cursor: pointer;
+      transition: background 0.12s;
+    }
+    .win-ctrl-btn:hover {
+      background: rgba(255, 255, 255, 0.32);
+    }
+    .win-ctrl-btn.close:hover {
+      background: #dc2626;
+      border-color: #ef4444;
+    }
+
+    .win-resize-handle {
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      width: 14px;
+      height: 14px;
+      cursor: nwse-resize;
+      z-index: 20;
+      background: linear-gradient(135deg, transparent 50%, var(--win-muted) 50%, var(--win-muted) 65%, transparent 65%, transparent 80%, var(--win-muted) 80%);
+      opacity: 0.7;
+    }
+
+    /* Iconos de escritorio */
+    .desktop-icon {
+      position: absolute;
+      width: 82px;
+      padding: 6px 4px;
+      border-radius: 6px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+      touch-action: none;
+      transition: background 0.12s, border-color 0.12s;
+      border: 1px solid transparent;
+    }
+    .desktop-icon:hover {
+      background: rgba(255, 255, 255, 0.16);
+      border-color: rgba(255, 255, 255, 0.25);
+    }
+    .desktop-icon.selected {
+      background: rgba(37, 99, 235, 0.45);
+      border-color: rgba(147, 197, 253, 0.7);
+    }
+    .desktop-icon span {
+      font-size: 11.5px;
+      line-height: 1.25;
+      text-align: center;
+      color: #ffffff;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 6px rgba(0, 0, 0, 0.5);
+      word-break: break-word;
+    }
+
+    /* Menú contextual del escritorio */
+    #context-menu {
+      position: fixed;
+      z-index: 9800;
+      min-width: 195px;
+      border-radius: 8px;
+      border: 1px solid var(--win-border);
+      background: var(--win-bg);
+      color: var(--win-text);
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.35);
+      padding: 4px;
+      font-size: 12px;
+    }
+    #context-menu button {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 10px;
+      border-radius: 5px;
+      text-align: left;
+      cursor: pointer;
+      transition: background 0.12s;
+    }
+    #context-menu button:hover {
+      background: #2563eb;
+      color: #fff;
+    }
+    .desktop-icon:hover {
+      background: rgba(255, 255, 255, 0.16);
+      border-color: rgba(255, 255, 255, 0.25);
+    }
+    .desktop-icon.selected {
+      background: rgba(37, 99, 235, 0.45);
+      border-color: rgba(147, 197, 253, 0.7);
+    }
+    .desktop-icon span {
+      font-size: 11.5px;
+      line-height: 1.25;
+      text-align: center;
+      color: #ffffff;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 6px rgba(0, 0, 0, 0.5);
+      word-break: break-word;
+    }
+
+    /* Barra de tareas */
+    #taskbar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 44px;
+      background: var(--taskbar-bg);
+      backdrop-filter: blur(10px);
+      border-top: 1px solid var(--taskbar-border);
+      display: flex;
+      align-items: center;
+      padding: 0 6px;
+      gap: 6px;
+      z-index: 9000;
+      color: var(--win-text);
+    }
+
+    .taskbar-item {
+      height: 30px;
+      max-width: 170px;
+      min-width: 90px;
+      padding: 0 10px;
+      border-radius: 5px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      background: var(--btn-bg);
+      border: 1px solid var(--win-border);
+      color: var(--win-text);
+      cursor: pointer;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      transition: all 0.12s;
+    }
+    .taskbar-item:hover {
+      background: var(--btn-hover);
+    }
+    .taskbar-item.active {
+      background: #2563eb;
+      color: #ffffff;
+      border-color: #1d4ed8;
+      font-weight: 600;
+    }
+
+    /* Scrollbars limpios */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(100, 116, 139, 0.45);
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(100, 116, 139, 0.7);
+    }
+  </style>
+</head>
+<body class="theme-light">
+
+  <!-- 1. PANTALLA DE ARRANQUE (BIOS / BOOT) -->
+  <div id="boot-screen" class="fixed inset-0 z-[10000] bg-black text-green-400 p-6 sm:p-10 flex flex-col justify-between font-mono text-xs sm:text-sm">
+    <div>
+      <div class="flex items-center justify-between border-b border-green-800 pb-3 mb-4">
+        <span class="text-white font-bold text-base sm:text-lg tracking-wider">RetroBIOS v2.4 (C) 1998-2026</span>
+        <span class="text-green-500" id="boot-vm-badge">HOST</span>
+      </div>
+      <div id="boot-log" class="space-y-1.5 leading-relaxed"></div>
+    </div>
+    <div class="w-full max-w-md mx-auto pb-8">
+      <div class="flex justify-between text-xs text-slate-300 mb-1.5">
+        <span>Cargando RetroOS 98/XP...</span>
+        <span id="boot-percent">0%</span>
+      </div>
+      <div class="w-full h-4 bg-slate-900 border border-slate-600 rounded overflow-hidden p-0.5">
+        <div id="boot-bar" class="h-full bg-gradient-to-r from-blue-600 via-sky-400 to-blue-500 transition-all duration-150 rounded-sm" style="width: 0%"></div>
+      </div>
+      <p class="text-center text-slate-500 text-xs mt-3">Pulsa cualquier tecla o espera un momento...</p>
+    </div>
+  </div>
+
+  <!-- 2. PANTALLA DE INICIO DE SESIÓN (LOGIN) -->
+  <div id="login-screen" class="fixed inset-0 z-[9990] hidden wp-bliss flex items-center justify-center p-4 animate-fade-in">
+    <div class="w-full max-w-sm bg-white/85 backdrop-blur-xl rounded-2xl shadow-2xl border border-white/60 p-7 flex flex-col items-center text-slate-800">
+      <div class="w-20 h-20 rounded-full bg-gradient-to-br from-blue-500 to-indigo-700 flex items-center justify-center text-4xl shadow-lg border-4 border-white mb-4">👨‍💻</div>
+      <div id="login-vm-label" class="text-xs font-semibold text-blue-600 mb-3">RetroOS 98/XP PRO</div>
+      <div class="w-full mb-3">
+        <label class="block text-xs font-semibold text-slate-600 mb-1">Usuario</label>
+        <input id="login-username" type="text" value="Invitado" maxlength="20"
+          class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm font-medium text-center" />
+      </div>
+
+      <label class="flex items-center gap-2 text-xs text-slate-600 mb-4 cursor-pointer">
+        <input id="login-sound-toggle" type="checkbox" checked class="rounded border-slate-300 text-blue-600 focus:ring-blue-500" />
+        <span>Activar sonidos del sistema</span>
+      </label>
+
+      <button id="login-btn"
+        class="w-full py-2.5 px-4 rounded-lg bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-semibold shadow-md active:scale-[0.98] transition cursor-pointer">
+        Entrar al Escritorio
+      </button>
+      <p class="text-[11px] text-slate-500 mt-4">No se requiere contraseña • Sesión local</p>
+    </div>
+  </div>
+
+  <!-- 3. ESCRITORIO PRINCIPAL -->
+  <div id="desktop" class="fixed inset-0 hidden wp-bliss overflow-hidden">
+    <!-- Indicador de Nivel VM -->
+    <div id="vm-indicator" class="hidden fixed top-2 right-2 z-[8500] px-2.5 py-1 rounded-full bg-amber-500/90 text-slate-950 font-bold text-xs shadow-lg border border-amber-200 pointer-events-none">
+      VM Nivel 1
+    </div>
+
+    <!-- Cuadrícula de Iconos -->
+    <div id="desktop-icons" class="relative h-[calc(100%-44px)] w-full pointer-events-none">
+      <!-- Los iconos se generan con JS -->
+    </div>
+
+    <!-- Menú Contextual (Clic derecho en escritorio) -->
+    <div id="context-menu" class="hidden">
+      <button data-ctx="new-note"><span>📝</span><span>Nueva nota / archivo</span></button>
+      <button data-ctx="new-folder"><span>📁</span><span>Nueva carpeta</span></button>
+      <button data-ctx="arrange"><span>⊞</span><span>Organizar iconos</span></button>
+      <div class="my-1 border-t" style="border-color: var(--win-border);"></div>
+      <button data-ctx="wallpaper"><span>🖼️</span><span>Cambiar fondo</span></button>
+      <button data-ctx="terminal"><span>💻</span><span>Abrir Terminal</span></button>
+      <button data-ctx="taskmgr"><span>📊</span><span>Administrador de Tareas</span></button>
+      <div class="my-1 border-t" style="border-color: var(--win-border);"></div>
+      <button data-ctx="refresh"><span>↻</span><span>Actualizar</span></button>
+    </div>
+
+    <!-- Contenedor de Ventanas -->
+    <div id="windows-layer" class="fixed inset-0 bottom-[44px] pointer-events-none"></div>
+
+    <!-- Menú Inicio -->
+    <div id="start-menu" class="hidden fixed bottom-[48px] left-2 w-72 sm:w-80 rounded-xl shadow-2xl border overflow-hidden z-[9500]"
+         style="background: var(--win-bg); border-color: var(--win-border); color: var(--win-text);">
+      <div class="p-3 bg-gradient-to-r from-blue-700 to-indigo-600 text-white flex items-center gap-3">
+        <div class="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center text-xl border border-white/40">👨‍💻</div>
+        <div>
+          <div class="font-bold text-sm" id="start-username">Invitado</div>
+          <div class="text-[11px] text-blue-100" id="start-subtitle">RetroOS 98/XP</div>
+        </div>
+      </div>
+      <div class="p-2 grid grid-cols-1 gap-0.5 max-h-80 overflow-y-auto" id="start-menu-apps"></div>
+      <div class="p-2 border-t flex items-center justify-between gap-2" style="border-color: var(--win-border); background: var(--win-surface);">
+        <button id="btn-logout" class="flex-1 py-1.5 px-2 rounded-md text-xs font-medium bg-amber-500/15 hover:bg-amber-500/25 text-amber-600 dark:text-amber-400 transition cursor-pointer">
+          🔄 Cerrar sesión
+        </button>
+        <button id="btn-shutdown" class="flex-1 py-1.5 px-2 rounded-md text-xs font-medium bg-red-500/15 hover:bg-red-500/25 text-red-600 dark:text-red-400 transition cursor-pointer">
+          ⏻ Apagar
+        </button>
+      </div>
+    </div>
+
+    <!-- Barra de Tareas -->
+    <div id="taskbar">
+      <button id="start-btn" class="h-8 px-3 rounded-md text-white font-bold text-xs sm:text-sm flex items-center gap-1.5 shadow cursor-pointer border border-green-300/40 shrink-0"
+              style="background: var(--start-btn);">
+        <span class="text-base leading-none">⊞</span>
+        <span>Inicio</span>
+      </button>
+
+      <div class="h-5 w-px mx-1 shrink-0" style="background: var(--win-border);"></div>
+
+      <!-- Lista de ventanas abiertas -->
+      <div id="taskbar-windows" class="flex-1 flex items-center gap-1.5 overflow-x-auto h-full py-1"></div>
+
+      <!-- Bandeja del sistema + Reloj -->
+      <div class="flex items-center gap-2 px-2.5 h-8 rounded-md shrink-0 border text-[11px] leading-tight"
+           style="background: var(--win-surface); border-color: var(--win-border);">
+        <span id="tray-sound-btn" class="cursor-pointer text-sm" title="Activar/Desactivar sonidos">🔊</span>
+        <span id="tray-theme-btn" class="cursor-pointer text-sm" title="Cambiar tema claro/oscuro">🌓</span>
+        <span class="hidden sm:inline text-xs opacity-80" title="Conectado • Batería 100%">📶 🔋</span>
+        <div class="text-right pl-1 border-l" style="border-color: var(--win-border);">
+          <div id="clock-time" class="font-bold">00:00</div>
+          <div id="clock-date" class="text-[10px]" style="color: var(--win-muted);">01/01/2026</div>
+        </div>
+        <button id="show-desktop-btn" class="h-6 w-2 rounded-sm border-l ml-1 hover:bg-blue-500/30 cursor-pointer" style="border-color: var(--win-border);" title="Mostrar escritorio"></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pantalla de Apagado -->
+  <div id="shutdown-screen" class="fixed inset-0 z-[10010] hidden bg-black flex-col items-center justify-center text-white p-6 text-center">
+    <div class="text-5xl mb-4">⏻</div>
+    <h2 class="text-xl sm:text-2xl font-bold text-amber-400 mb-2">Ahora es seguro apagar el equipo</h2>
+    <p class="text-sm text-slate-400 mb-6">Gracias por usar RetroOS 98/XP.</p>
+    <button id="btn-reboot" class="px-5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold cursor-pointer transition">
+      Encender de nuevo
+    </button>
+  </div>
+
+  <script>
+    (() => {
+      // ==========================================
+      // 1. DETECCIÓN DE NIVEL DE MÁQUINA VIRTUAL
+      // ==========================================
+      const urlParams = new URLSearchParams(window.location.search);
+      const vmLevel = parseInt(
+        window.__RETRO_VM_LEVEL__ !== undefined
+          ? window.__RETRO_VM_LEVEL__
+          : (urlParams.get('vm') || urlParams.get('vmLevel') || '0'),
+        10
+      ) || 0;
+      const MAX_VM_LEVEL = 5;
+
+      // Capturar el HTML fuente limpio para clonado recursivo (PC Virtual y navegador)
+      const getSourceHTML = (nextLevel) => {
+        const raw = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+        const inject = `<script>window.__RETRO_VM_LEVEL__ = ${nextLevel};<\/script>`;
+        return raw.replace('<head>', '<head>' + inject);
+      };
+
+      const STORAGE_KEY = `retro_os_state_v2_lvl_${vmLevel}`;
+      const defaultFS = {
+        'Documentos': [
+          { name: 'bienvenida.txt', content: '¡Bienvenido a RetroOS 98/XP PRO!\n\nEsta versión incluye:\n- Navegador Web "Google / RetroChrome" con Wikipedia real y Google interactivo\n- Reproductor de Música & YouTube\n- Paint Retro (dibuja y descarga PNG)\n- PC Virtual (VM) 100% recursiva\n- Terminal con comandos reales (prueba: help, matrix, google gatos)\n- Snake y Buscaminas\n\n¡Todo guardado en localStorage!' },
+          { name: 'notas_rapidas.txt', content: 'Cosas por hacer:\n1. Buscar algo en Google / RetroChrome.\n2. Hacer un dibujo en Paint Retro y descargarlo.\n3. Probar el efecto Matrix en la Terminal.\n4. Abrir la PC Virtual dentro de la PC Virtual.\n5. Revisar la carpeta Secretos.' }
+        ],
+        'Imágenes': [
+          { name: 'fondo_bliss.info', content: 'Colina verde clásica inspirada en XP.\nResolución simulada: 1024x768\nEstado: Nostalgia al 100%.' },
+          { name: 'arte_ascii.txt', content: '  ____       _              ___  ____  \n |  _ \\ ___ | |_ _ __ ___  / _ \\/ ___| \n | |_) / _ \\| __| \'__/ _ \\| | | \\___ \\ \n |  _ <  __/| |_| | | (_) | |_| |___) |\n |_| \\_\\___| \\__|_|  \\___/ \\___/|____/ \n\n  "El mejor SO que cabe en un HTML"' }
+        ],
+        'Juegos': [
+          { name: 'como_jugar.txt', content: 'SNAKE: Usa las flechas o WASD (o botones en pantalla).\nBUSCAMINAS: Clic izquierdo descubre, clic derecho coloca bandera 🚩.' }
+        ],
+        'Sistema': [
+          { name: 'kernel.log', content: 'RetroOS Kernel v98.2026 PRO\nSubsistema de ventanas: OK\nRecursión VM actual: Nivel ' + vmLevel },
+          { name: 'config.sys', content: 'THEME=LIGHT\nWALLPAPER=BLISS\nLANG=ES\nSTORAGE=LOCALSTORAGE' }
+        ],
+        'Secretos': [
+          { name: 'NO_ABRIR.txt', content: '🎉 ¡FELICIDADES! ENCONTRASTE EL EASTER EGG 🎉\n\nCódigo secreto de hacker retro:\n  IDDQD + ↑ ↑ ↓ ↓ ← → ← → B A\n\nConsejo pro: Abre la Terminal y escribe "matrix" o "google RetroOS".' },
+          { name: 'diario_del_creador.txt', content: 'Nota secreta: Todo buen sistema operativo retro necesita un navegador, un Paint, un Buscaminas, un Snake y un secreto escondido.' }
+        ]
+      };
+
+      const loadSaved = () => {
+        try {
+          const data = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+          if (data && data.fs) return data;
+        } catch {}
+        return null;
+      };
+      const saved = loadSaved();
+
+      // Estado global del SO
+      const state = {
+        user: saved?.user || 'Usuario',
+        theme: saved?.theme || 'light',
+        wallpaper: saved?.wallpaper || (vmLevel > 0 ? 'wp-teal98' : 'wp-bliss'),
+        soundEnabled: saved?.soundEnabled !== undefined ? saved.soundEnabled : true,
+        iconPositions: saved?.iconPositions || {},
+        trash: saved?.trash || [],
+        zIndexCounter: 100,
+        activeWindowId: null,
+        windows: [],
+        currentFolder: 'Documentos',
+        fs: saved?.fs || JSON.parse(JSON.stringify(defaultFS))
+      };
+
+      const persistState = () => {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            user: state.user,
+            theme: state.theme,
+            wallpaper: state.wallpaper,
+            soundEnabled: state.soundEnabled,
+            iconPositions: state.iconPositions,
+            trash: state.trash,
+            fs: state.fs
+          }));
+        } catch {}
+      };
+
+      // Motor de sonidos del sistema (Web Audio API)
+      let sysAudioCtx = null;
+      function playSound(type) {
+        if (!state.soundEnabled) return;
+        try {
+          if (!sysAudioCtx) sysAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          const now = sysAudioCtx.currentTime;
+          const tone = (freq, start, dur, wave = 'sine', vol = 0.06) => {
+            const osc = sysAudioCtx.createOscillator();
+            const gain = sysAudioCtx.createGain();
+            osc.type = wave;
+            osc.frequency.setValueAtTime(freq, start);
+            gain.gain.setValueAtTime(vol, start);
+            gain.gain.exponentialRampToValueAtTime(0.001, start + dur);
+            osc.connect(gain);
+            gain.connect(sysAudioCtx.destination);
+            osc.start(start);
+            osc.stop(start + dur + 0.01);
+          };
+          if (type === 'boot') {
+            tone(261.63, now, 0.28, 'triangle', 0.05);
+            tone(329.63, now + 0.14, 0.28, 'triangle', 0.05);
+            tone(392.00, now + 0.28, 0.35, 'triangle', 0.05);
+            tone(523.25, now + 0.44, 0.55, 'sine', 0.07);
+          } else if (type === 'click') {
+            tone(880, now, 0.04, 'sine', 0.03);
+          } else if (type === 'open') {
+            tone(440, now, 0.08, 'triangle', 0.04);
+            tone(660, now + 0.06, 0.12, 'triangle', 0.04);
+          } else if (type === 'close') {
+            tone(520, now, 0.07, 'triangle', 0.035);
+            tone(340, now + 0.05, 0.1, 'triangle', 0.035);
+          } else if (type === 'error') {
+            tone(180, now, 0.18, 'sawtooth', 0.05);
+            tone(150, now + 0.12, 0.22, 'sawtooth', 0.05);
+          } else if (type === 'trash') {
+            tone(320, now, 0.09, 'square', 0.03);
+            tone(210, now + 0.07, 0.14, 'square', 0.03);
+          }
+        } catch {}
+      }
+
+      // Catálogo de aplicaciones
+      const APPS = [
+        { id: 'browser', name: 'RetroChrome', fullName: 'RetroChrome (Web)', icon: '🌐', w: 740, h: 490 },
+        { id: 'explorer', name: 'Explorador', fullName: 'Explorador de Archivos', icon: '📁', w: 600, h: 400 },
+        { id: 'notepad', name: 'Bloc de Notas', fullName: 'Bloc de Notas', icon: '📝', w: 500, h: 370 },
+        { id: 'paint', name: 'Paint Retro', fullName: 'Paint Retro', icon: '🎨', w: 580, h: 420 },
+        { id: 'music', name: 'Música / YT', fullName: 'Reproductor Música & YouTube', icon: '🎵', w: 460, h: 380 },
+        { id: 'terminal', name: 'Terminal', fullName: 'Terminal / Consola', icon: '💻', w: 540, h: 360 },
+        { id: 'taskmgr', name: 'Tareas', fullName: 'Administrador de Tareas', icon: '📊', w: 460, h: 360 },
+        { id: 'calc', name: 'Calculadora', fullName: 'Calculadora', icon: '🧮', w: 280, h: 370 },
+        { id: 'snake', name: 'Snake', fullName: 'Snake Retro', icon: '🐍', w: 360, h: 440 },
+        { id: 'mines', name: 'Buscaminas', fullName: 'Buscaminas', icon: '💣', w: 320, h: 390 },
+        { id: 'settings', name: 'Ajustes', fullName: 'Ajustes del Sistema', icon: '⚙️', w: 460, h: 420 },
+        { id: 'vm', name: 'PC Virtual (VM)', fullName: `PC Virtual (Nivel ${vmLevel + 1})`, icon: '🖥️', w: 700, h: 470 }
+      ];
+
+      // Referencias DOM
+      const bootScreen = document.getElementById('boot-screen');
+      const bootLog = document.getElementById('boot-log');
+      const bootBar = document.getElementById('boot-bar');
+      const bootPercent = document.getElementById('boot-percent');
+      const loginScreen = document.getElementById('login-screen');
+      const loginBtn = document.getElementById('login-btn');
+      const loginUserInput = document.getElementById('login-username');
+      const loginSoundToggle = document.getElementById('login-sound-toggle');
+      const desktop = document.getElementById('desktop');
+      const desktopIcons = document.getElementById('desktop-icons');
+      const contextMenu = document.getElementById('context-menu');
+      const windowsLayer = document.getElementById('windows-layer');
+      const startBtn = document.getElementById('start-btn');
+      const startMenu = document.getElementById('start-menu');
+      const startMenuApps = document.getElementById('start-menu-apps');
+      const taskbarWindows = document.getElementById('taskbar-windows');
+      const shutdownScreen = document.getElementById('shutdown-screen');
+      const vmIndicator = document.getElementById('vm-indicator');
+
+      // Ajustar etiquetas si estamos dentro de una VM
+      if (vmLevel > 0) {
+        document.getElementById('boot-vm-badge').textContent = `VM NIVEL ${vmLevel}`;
+        document.getElementById('login-vm-label').textContent = `Instancia Virtual • Nivel ${vmLevel}`;
+        vmIndicator.textContent = `VM Nivel ${vmLevel}`;
+        vmIndicator.classList.remove('hidden');
+      }
+
+      // ==========================================
+      // 2. ARRANQUE (BOOT) Y LOGIN
+      // ==========================================
+      const bootMessages = [
+        'Iniciando CPU virtual x86 @ 400MHz...',
+        'Verificando memoria RAM: 65536 KB OK',
+        'Detectando unidad C:\\ [RetroOS_Disk] ... OK',
+        'Cargando controlador gráfico SVG/Canvas ... OK',
+        'Montando sistema de archivos virtual en memoria ... OK',
+        'Iniciando entorno de ventanas RetroOS 98/XP...'
+      ];
+
+      let bootTimer = null;
+      function finishBoot() {
+        clearInterval(bootTimer);
+        bootScreen.classList.add('hidden');
+        if (vmLevel > 0) {
+          // En VM saltamos directo al escritorio con usuario VM
+          state.user = `Invitado (VM-${vmLevel})`;
+          enterDesktop();
+        } else {
+          loginScreen.classList.remove('hidden');
+        }
+      }
+
+      function startBoot() {
+        bootScreen.classList.remove('hidden');
+        shutdownScreen.classList.add('hidden');
+        loginScreen.classList.add('hidden');
+        desktop.classList.add('hidden');
+        bootLog.innerHTML = '';
+        let step = 0;
+        const speed = vmLevel > 0 ? 100 : 280;
+
+        bootTimer = setInterval(() => {
+          if (step < bootMessages.length) {
+            const p = document.createElement('div');
+            p.textContent = `> ${bootMessages[step]}`;
+            bootLog.appendChild(p);
+            step++;
+            const pct = Math.min(100, Math.round((step / bootMessages.length) * 100));
+            bootBar.style.width = `${pct}%`;
+            bootPercent.textContent = `${pct}%`;
+          } else {
+            clearInterval(bootTimer);
+            setTimeout(finishBoot, vmLevel > 0 ? 150 : 350);
+          }
+        }, speed);
+      }
+
+      document.addEventListener('keydown', () => {
+        if (!bootScreen.classList.contains('hidden')) finishBoot();
+      });
+
+      loginBtn.addEventListener('click', () => {
+        state.user = loginUserInput.value.trim() || 'Invitado';
+        state.soundEnabled = loginSoundToggle.checked;
+        playSound('boot');
+        enterDesktop();
+      });
+      loginUserInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') loginBtn.click();
+      });
+
+      function enterDesktop() {
+        loginScreen.classList.add('hidden');
+        desktop.classList.remove('hidden');
+        document.getElementById('start-username').textContent = state.user;
+        document.getElementById('start-subtitle').textContent = vmLevel > 0 ? `VM Nivel ${vmLevel}` : 'RetroOS 98/XP PRO';
+        loginUserInput.value = state.user;
+        applyAppearance();
+        renderDesktopIcons();
+        renderStartMenu();
+        updateClock();
+      }
+
+      // ==========================================
+      // 3. APARIENCIA Y RELOJ
+      // ==========================================
+      function applyAppearance() {
+        document.body.className = state.theme === 'dark' ? 'theme-dark' : 'theme-light';
+        desktop.className = `fixed inset-0 overflow-hidden ${state.wallpaper}`;
+        persistState();
+      }
+
+      // ==========================================
+      // 3. APARIENCIA Y RELOJ
+      // ==========================================
+      function applyAppearance() {
+        document.body.className = state.theme === 'dark' ? 'theme-dark' : 'theme-light';
+        desktop.className = `fixed inset-0 overflow-hidden ${state.wallpaper}`;
+        const traySound = document.getElementById('tray-sound-btn');
+        if (traySound) traySound.textContent = state.soundEnabled ? '🔊' : '🔇';
+        persistState();
+      }
+
+      document.getElementById('tray-sound-btn').addEventListener('click', () => {
+        state.soundEnabled = !state.soundEnabled;
+        applyAppearance();
+        if (state.soundEnabled) playSound('click');
+      });
+
+      document.getElementById('tray-theme-btn').addEventListener('click', () => {
+        state.theme = state.theme === 'light' ? 'dark' : 'light';
+        applyAppearance();
+        playSound('click');
+      });
+
+      document.getElementById('show-desktop-btn').addEventListener('click', () => {
+        const anyVisible = state.windows.some(w => !w.minimized);
+        state.windows.forEach(w => {
+          w.minimized = anyVisible;
+          w.el.classList.toggle('minimized', anyVisible);
+        });
+        if (anyVisible) state.activeWindowId = null;
+        renderTaskbar();
+        playSound('click');
+      });
+
+      function updateClock() {
+        const now = new Date();
+        const hh = String(now.getHours()).padStart(2, '0');
+        const mm = String(now.getMinutes()).padStart(2, '0');
+        document.getElementById('clock-time').textContent = `${hh}:${mm}`;
+        document.getElementById('clock-date').textContent = now.toLocaleDateString('es-ES');
+      }
+      setInterval(updateClock, 1000);
+
+      // ==========================================
+      // 4. ICONOS DEL ESCRITORIO Y MENÚ INICIO
+      // ==========================================
+      function getDefaultIconPos(index) {
+        const maxRows = Math.max(4, Math.floor((window.innerHeight - 64) / 92));
+        const col = Math.floor(index / maxRows);
+        const row = index % maxRows;
+        return { x: 14 + col * 92, y: 14 + row * 92 };
+      }
+
+      function renderDesktopIcons() {
+        desktopIcons.innerHTML = '';
+        APPS.forEach((app, index) => {
+          const pos = state.iconPositions[app.id] || getDefaultIconPos(index);
+          const el = document.createElement('div');
+          el.className = 'desktop-icon pointer-events-auto';
+          el.style.left = `${pos.x}px`;
+          el.style.top = `${pos.y}px`;
+          el.innerHTML = `<div class="text-3xl sm:text-4xl drop-shadow-md pointer-events-none">${app.icon}</div><span class="pointer-events-none">${app.name}</span>`;
+
+          let dragging = false, moved = false, startX = 0, startY = 0, origX = 0, origY = 0;
+
+          el.addEventListener('pointerdown', (e) => {
+            e.stopPropagation();
+            document.querySelectorAll('.desktop-icon').forEach(i => i.classList.remove('selected'));
+            el.classList.add('selected');
+            dragging = true;
+            moved = false;
+            startX = e.clientX;
+            startY = e.clientY;
+            origX = el.offsetLeft;
+            origY = el.offsetTop;
+            el.setPointerCapture(e.pointerId);
+          });
+
+          el.addEventListener('pointermove', (e) => {
+            if (!dragging) return;
+            const dx = e.clientX - startX;
+            const dy = e.clientY - startY;
+            if (Math.abs(dx) > 4 || Math.abs(dy) > 4) moved = true;
+            if (moved) {
+              const nx = Math.max(4, Math.min(window.innerWidth - 88, origX + dx));
+              const ny = Math.max(4, Math.min(window.innerHeight - 130, origY + dy));
+              el.style.left = `${nx}px`;
+              el.style.top = `${ny}px`;
+            }
+          });
+
+          el.addEventListener('pointerup', (e) => {
+            if (!dragging) return;
+            dragging = false;
+            try { el.releasePointerCapture(e.pointerId); } catch {}
+            if (moved) {
+              state.iconPositions[app.id] = { x: el.offsetLeft, y: el.offsetTop };
+              persistState();
+            } else if (window.innerWidth < 768) {
+              playSound('click');
+              openApp(app.id);
+            }
+          });
+
+          el.addEventListener('dblclick', (e) => {
+            e.stopPropagation();
+            playSound('click');
+            openApp(app.id);
+          });
+          desktopIcons.appendChild(el);
+        });
+      }
+
+      desktop.addEventListener('click', () => {
+        document.querySelectorAll('.desktop-icon').forEach(i => i.classList.remove('selected'));
+        startMenu.classList.add('hidden');
+        contextMenu.classList.add('hidden');
+      });
+
+      desktop.addEventListener('contextmenu', (e) => {
+        if (e.target.closest('.os-window') || e.target.closest('#taskbar') || e.target.closest('#start-menu')) return;
+        e.preventDefault();
+        startMenu.classList.add('hidden');
+        contextMenu.classList.remove('hidden');
+        const mx = Math.min(e.clientX, window.innerWidth - 205);
+        const my = Math.min(e.clientY, window.innerHeight - 280);
+        contextMenu.style.left = `${mx}px`;
+        contextMenu.style.top = `${my}px`;
+      });
+
+      contextMenu.addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-ctx]');
+        if (!btn) return;
+        const action = btn.dataset.ctx;
+        contextMenu.classList.add('hidden');
+        playSound('click');
+        if (action === 'new-note') {
+          openApp('notepad', { folder: 'Documentos', file: { name: `nota_${Date.now().toString().slice(-4)}.txt`, content: '' } });
+        } else if (action === 'new-folder') {
+          const name = `Nueva_Carpeta_${Object.keys(state.fs).length + 1}`;
+          if (!state.fs[name]) { state.fs[name] = []; persistState(); }
+          openApp('explorer');
+        } else if (action === 'arrange') {
+          state.iconPositions = {};
+          persistState();
+          renderDesktopIcons();
+        } else if (action === 'wallpaper') {
+          openApp('settings');
+        } else if (action === 'terminal') {
+          openApp('terminal');
+        } else if (action === 'taskmgr') {
+          openApp('taskmgr');
+        } else if (action === 'refresh') {
+          renderDesktopIcons();
+        }
+      });
+
+      function renderStartMenu() {
+        startMenuApps.innerHTML = '';
+        APPS.forEach(app => {
+          const btn = document.createElement('button');
+          btn.className = 'w-full flex items-center gap-3 px-3 py-2 rounded-lg text-left text-xs sm:text-sm hover:bg-blue-600 hover:text-white transition cursor-pointer';
+          btn.innerHTML = `<span class="text-lg">${app.icon}</span><span class="font-medium">${app.fullName}</span>`;
+          btn.addEventListener('click', () => {
+            startMenu.classList.add('hidden');
+            openApp(app.id);
+          });
+          startMenuApps.appendChild(btn);
+        });
+      }
+
+      startBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        startMenu.classList.toggle('hidden');
+      });
+
+      document.getElementById('btn-logout').addEventListener('click', () => {
+        startMenu.classList.add('hidden');
+        desktop.classList.add('hidden');
+        loginScreen.classList.remove('hidden');
+      });
+
+      document.getElementById('btn-shutdown').addEventListener('click', () => {
+        startMenu.classList.add('hidden');
+        desktop.classList.add('hidden');
+        shutdownScreen.classList.remove('hidden');
+        shutdownScreen.classList.add('flex');
+      });
+
+      document.getElementById('btn-reboot').addEventListener('click', () => {
+        startBoot();
+      });
+
+      // ==========================================
+      // 5. GESTOR DE VENTANAS (DRAG, RESIZE, FOCUS)
+      // ==========================================
+      function createWindow(appId, customTitle = null, payload = null) {
+        const app = APPS.find(a => a.id === appId);
+        if (!app) return;
+
+        const id = `win-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+        const title = customTitle || app.fullName;
+        const winEl = document.createElement('div');
+        winEl.className = 'os-window animate-win-open pointer-events-auto';
+        winEl.id = id;
+
+        // Tamaño y posición responsivos
+        const maxW = Math.max(260, window.innerWidth - 16);
+        const maxH = Math.max(200, window.innerHeight - 60);
+        const w = Math.min(app.w, maxW);
+        const h = Math.min(app.h, maxH);
+        const offset = (state.windows.length % 6) * 24;
+        const left = Math.max(8, Math.min(window.innerWidth - w - 8, 60 + offset));
+        const top = Math.max(8, Math.min(window.innerHeight - 44 - h - 8, 28 + offset));
+
+        winEl.style.width = `${w}px`;
+        winEl.style.height = `${h}px`;
+        winEl.style.left = `${left}px`;
+        winEl.style.top = `${top}px`;
+
+        winEl.innerHTML = `
+          <div class="win-titlebar">
+            <div class="flex items-center gap-1.5 overflow-hidden pr-2">
+              <span class="text-sm shrink-0">${app.icon}</span>
+              <span class="truncate">${title}</span>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button class="win-ctrl-btn min" title="Minimizar">_</button>
+              <button class="win-ctrl-btn max" title="Maximizar">□</button>
+              <button class="win-ctrl-btn close" title="Cerrar">✕</button>
+            </div>
+          </div>
+          <div class="win-body flex-1 overflow-auto relative" style="background: var(--win-surface);"></div>
+          <div class="win-resize-handle"></div>
+        `;
+
+        const winObj = { id, appId, title, icon: app.icon, el: winEl, minimized: false, maximized: false, prevRect: null, cleanup: null };
+        state.windows.push(winObj);
+        windowsLayer.appendChild(winEl);
+
+        // Eventos de foco
+        winEl.addEventListener('mousedown', () => focusWindow(id));
+        winEl.addEventListener('touchstart', () => focusWindow(id), { passive: true });
+
+        // Botones de control
+        winEl.querySelector('.min').addEventListener('click', (e) => {
+          e.stopPropagation();
+          minimizeWindow(id);
+        });
+        winEl.querySelector('.max').addEventListener('click', (e) => {
+          e.stopPropagation();
+          toggleMaximize(id);
+        });
+        winEl.querySelector('.close').addEventListener('click', (e) => {
+          e.stopPropagation();
+          closeWindow(id);
+        });
+
+        // Arrastre desde barra de título
+        const titlebar = winEl.querySelector('.win-titlebar');
+        titlebar.addEventListener('dblclick', () => toggleMaximize(id));
+        makeDraggable(winObj, titlebar);
+
+        // Redimensionado desde esquina inferior derecha
+        makeResizable(winObj, winEl.querySelector('.win-resize-handle'));
+
+        // Renderizar contenido de la app
+        const bodyEl = winEl.querySelector('.win-body');
+        mountAppContent(appId, bodyEl, winObj, payload);
+
+        playSound('open');
+        focusWindow(id);
+        renderTaskbar();
+      }
+
+      function openApp(appId, payload = null) {
+        createWindow(appId, null, payload);
+      }
+
+      function focusWindow(id) {
+        state.activeWindowId = id;
+        state.windows.forEach(w => {
+          if (w.id === id) {
+            w.minimized = false;
+            w.el.classList.remove('minimized');
+            w.el.classList.add('active');
+            w.el.style.zIndex = ++state.zIndexCounter;
+          } else {
+            w.el.classList.remove('active');
+          }
+        });
+        renderTaskbar();
+      }
+
+      function minimizeWindow(id) {
+        const w = state.windows.find(x => x.id === id);
+        if (!w) return;
+        w.minimized = true;
+        w.el.classList.add('minimized');
+        w.el.classList.remove('active');
+        if (state.activeWindowId === id) state.activeWindowId = null;
+        renderTaskbar();
+      }
+
+      function toggleMaximize(id) {
+        const w = state.windows.find(x => x.id === id);
+        if (!w) return;
+        if (w.maximized) {
+          w.maximized = false;
+          w.el.classList.remove('maximized');
+          if (w.prevRect) {
+            w.el.style.left = w.prevRect.left;
+            w.el.style.top = w.prevRect.top;
+            w.el.style.width = w.prevRect.width;
+            w.el.style.height = w.prevRect.height;
+          }
+        } else {
+          w.prevRect = {
+            left: w.el.style.left,
+            top: w.el.style.top,
+            width: w.el.style.width,
+            height: w.el.style.height
+          };
+          w.maximized = true;
+          w.el.classList.add('maximized');
+        }
+        focusWindow(id);
+      }
+
+      function closeWindow(id) {
+        const idx = state.windows.findIndex(x => x.id === id);
+        if (idx === -1) return;
+        const w = state.windows[idx];
+        if (typeof w.cleanup === 'function') w.cleanup();
+        w.el.remove();
+        state.windows.splice(idx, 1);
+        if (state.activeWindowId === id) state.activeWindowId = null;
+        playSound('close');
+        renderTaskbar();
+      }
+
+      function renderTaskbar() {
+        taskbarWindows.innerHTML = '';
+        state.windows.forEach(w => {
+          const btn = document.createElement('button');
+          btn.className = `taskbar-item ${state.activeWindowId === w.id && !w.minimized ? 'active' : ''}`;
+          btn.innerHTML = `<span>${w.icon}</span><span class="truncate">${w.title}</span>`;
+          btn.addEventListener('click', () => {
+            if (state.activeWindowId === w.id && !w.minimized) {
+              minimizeWindow(w.id);
+            } else {
+              focusWindow(w.id);
+            }
+          });
+          taskbarWindows.appendChild(btn);
+        });
+      }
+
+      function makeDraggable(winObj, handle) {
+        let dragging = false, startX = 0, startY = 0, origLeft = 0, origTop = 0;
+
+        handle.addEventListener('pointerdown', (e) => {
+          if (e.target.closest('.win-ctrl-btn') || winObj.maximized) return;
+          dragging = true;
+          startX = e.clientX;
+          startY = e.clientY;
+          origLeft = winObj.el.offsetLeft;
+          origTop = winObj.el.offsetTop;
+          focusWindow(winObj.id);
+          handle.setPointerCapture(e.pointerId);
+        });
+        handle.addEventListener('pointermove', (e) => {
+          if (!dragging) return;
+          const dx = e.clientX - startX;
+          const dy = e.clientY - startY;
+          const newLeft = Math.max(-winObj.el.offsetWidth + 80, Math.min(window.innerWidth - 60, origLeft + dx));
+          const newTop = Math.max(0, Math.min(window.innerHeight - 74, origTop + dy));
+          winObj.el.style.left = `${newLeft}px`;
+          winObj.el.style.top = `${newTop}px`;
+        });
+        handle.addEventListener('pointerup', (e) => {
+          dragging = false;
+          try { handle.releasePointerCapture(e.pointerId); } catch {}
+        });
+      }
+
+      function makeResizable(winObj, handle) {
+        let resizing = false, startX = 0, startY = 0, origW = 0, origH = 0;
+
+        handle.addEventListener('pointerdown', (e) => {
+          if (winObj.maximized) return;
+          e.stopPropagation();
+          resizing = true;
+          startX = e.clientX;
+          startY = e.clientY;
+          origW = winObj.el.offsetWidth;
+          origH = winObj.el.offsetHeight;
+          focusWindow(winObj.id);
+          handle.setPointerCapture(e.pointerId);
+        });
+        handle.addEventListener('pointermove', (e) => {
+          if (!resizing) return;
+          const w = Math.max(240, origW + (e.clientX - startX));
+          const h = Math.max(160, origH + (e.clientY - startY));
+          winObj.el.style.width = `${w}px`;
+          winObj.el.style.height = `${h}px`;
+        });
+        handle.addEventListener('pointerup', (e) => {
+          resizing = false;
+          try { handle.releasePointerCapture(e.pointerId); } catch {}
+        });
+      }
+
+      // ==========================================
+      // 6. APLICACIONES INTEGRADAS
+      // ==========================================
+      function mountAppContent(appId, container, winObj, payload) {
+        switch (appId) {
+          case 'browser': return mountBrowser(container, payload);
+          case 'explorer': return mountExplorer(container);
+          case 'notepad': return mountNotepad(container, payload);
+          case 'paint': return mountPaint(container);
+          case 'music': return mountMusic(container, winObj);
+          case 'terminal': return mountTerminal(container, winObj);
+          case 'taskmgr': return mountTaskManager(container, winObj);
+          case 'calc': return mountCalculator(container);
+          case 'snake': return mountSnake(container, winObj);
+          case 'mines': return mountMinesweeper(container);
+          case 'settings': return mountSettings(container);
+          case 'vm': return mountVM(container);
+        }
+      }
+
+      // --- ADMINISTRADOR DE TAREAS ---
+      function mountTaskManager(container, winObj) {
+        container.innerHTML = `
+          <div class="flex flex-col h-full p-3 gap-2.5 text-xs">
+            <div class="grid grid-cols-2 gap-2">
+              <div class="p-2.5 rounded-lg border" style="background: var(--win-bg); border-color: var(--win-border);">
+                <div class="text-[11px]" style="color: var(--win-muted);">Procesos activos</div>
+                <div id="tm-count" class="text-lg font-bold text-blue-600">0</div>
+              </div>
+              <div class="p-2.5 rounded-lg border" style="background: var(--win-bg); border-color: var(--win-border);">
+                <div class="text-[11px]" style="color: var(--win-muted);">Memoria virtual</div>
+                <div id="tm-mem" class="text-lg font-bold text-emerald-600">0 MB</div>
+              </div>
+            </div>
+            <div class="flex-1 overflow-y-auto rounded-lg border" style="border-color: var(--win-border);">
+              <table class="w-full text-left border-collapse">
+                <thead class="sticky top-0 text-[11px]" style="background: var(--win-bg);">
+                  <tr class="border-b" style="border-color: var(--win-border);">
+                    <th class="p-2">Aplicación</th>
+                    <th class="p-2">Estado</th>
+                    <th class="p-2 text-right">Acción</th>
+                  </tr>
+                </thead>
+                <tbody id="tm-list"></tbody>
+              </table>
+            </div>
+          </div>
+        `;
+        const listEl = container.querySelector('#tm-list');
+        const countEl = container.querySelector('#tm-count');
+        const memEl = container.querySelector('#tm-mem');
+
+        const renderTM = () => {
+          countEl.textContent = state.windows.length;
+          memEl.textContent = `${24 + state.windows.length * 18} MB`;
+          listEl.innerHTML = '';
+          state.windows.forEach(w => {
+            const tr = document.createElement('tr');
+            tr.className = 'border-b hover:bg-blue-500/5';
+            tr.style.borderColor = 'var(--win-border)';
+            tr.innerHTML = `
+              <td class="p-2 font-medium flex items-center gap-1.5"><span>${w.icon}</span><span class="truncate max-w-[160px]">${w.title}</span></td>
+              <td class="p-2 text-[11px]" style="color: var(--win-muted);">${w.minimized ? 'Minimizada' : 'En ejecución'}</td>
+              <td class="p-2 text-right"><button class="px-2 py-0.5 rounded bg-red-500/15 hover:bg-red-600 hover:text-white text-red-600 font-semibold cursor-pointer">Finalizar</button></td>
+            `;
+            tr.querySelector('button').onclick = () => closeWindow(w.id);
+            listEl.appendChild(tr);
+          });
+        };
+        const timer = setInterval(renderTM, 700);
+        winObj.cleanup = () => clearInterval(timer);
+        renderTM();
+      }
+      // --- NAVEGADOR WEB "RETROCHROME" (PESTAÑAS + WIKIPEDIA API LIVE) ---
+      function mountBrowser(container, payload) {
+        const homeUrl = 'retro://google';
+        const selfUrl = 'retro://self';
+        let tabs = [{ id: 1, title: 'Google', history: [payload?.url || homeUrl], hIdx: 0 }];
+        let activeTabId = 1;
+        let nextTabId = 2;
+
+        const getTab = () => tabs.find(t => t.id === activeTabId) || tabs[0];
+
+        container.innerHTML = `
+          <div class="flex flex-col h-full text-xs">
+            <div class="flex items-center gap-1 px-1.5 pt-1 border-b overflow-x-auto" style="background: var(--win-bg); border-color: var(--win-border);" id="br-tabs-bar"></div>
+            <div class="p-1.5 border-b flex items-center gap-1.5" style="background: var(--win-bg); border-color: var(--win-border);">
+              <button id="br-back" class="px-2 py-1 rounded hover:bg-slate-500/20 cursor-pointer" title="Atrás">◀</button>
+              <button id="br-fwd" class="px-2 py-1 rounded hover:bg-slate-500/20 cursor-pointer" title="Adelante">▶</button>
+              <button id="br-reload" class="px-2 py-1 rounded hover:bg-slate-500/20 cursor-pointer" title="Recargar">↻</button>
+              <button id="br-home" class="px-2 py-1 rounded hover:bg-slate-500/20 cursor-pointer" title="Inicio">🏠</button>
+              <input id="br-url" type="text" class="flex-1 px-2.5 py-1 rounded-full border text-xs selectable focus:outline-none focus:ring-2 focus:ring-blue-500"
+                style="background: var(--win-surface); border-color: var(--win-border); color: var(--win-text);" placeholder="Escribe una URL o busca lo que sea..." />
+              <button id="br-go" class="px-3 py-1 rounded-full bg-blue-600 hover:bg-blue-700 text-white font-semibold cursor-pointer">Ir</button>
+              <a id="br-ext" href="https://www.google.com" target="_blank" rel="noopener" class="px-2 py-1 rounded bg-slate-500/20 hover:bg-slate-500/30 text-[11px] font-medium shrink-0" title="Abrir en pestaña nueva">↗ Pestaña</a>
+            </div>
+            <div class="px-2 py-1 border-b flex items-center gap-1.5 overflow-x-auto text-[11px]" style="background: var(--win-surface); border-color: var(--win-border);">
+              <button data-url="retro://google" class="br-bm px-2 py-0.5 rounded bg-blue-500/15 text-blue-600 dark:text-blue-300 font-semibold cursor-pointer shrink-0">🔍 Google</button>
+              <button data-url="https://es.wikipedia.org/wiki/Wikipedia:Portada" class="br-bm px-2 py-0.5 rounded hover:bg-slate-500/15 cursor-pointer shrink-0">📚 Wikipedia</button>
+              <button data-url="https://www.youtube.com/embed/jfKfPfyJRdk" class="br-bm px-2 py-0.5 rounded hover:bg-slate-500/15 cursor-pointer shrink-0">▶️ YouTube</button>
+              <button data-url="https://example.com" class="br-bm px-2 py-0.5 rounded hover:bg-slate-500/15 cursor-pointer shrink-0">🌍 Example</button>
+              <button data-url="retro://self" class="br-bm px-2 py-0.5 rounded bg-amber-500/20 text-amber-700 dark:text-amber-300 font-semibold cursor-pointer shrink-0">🖥️ RetroOS (Local)</button>
+            </div>
+            <div id="br-notice" class="hidden px-2.5 py-1 text-[11px] bg-amber-500/20 text-amber-800 dark:text-amber-200 border-b border-amber-500/30 flex items-center justify-between gap-2">
+              <span>⚠️ Si este sitio bloquea iframes, puedes abrirlo fuera.</span>
+              <a id="br-notice-link" href="#" target="_blank" rel="noopener" class="underline font-bold shrink-0">Abrir fuera ↗</a>
+            </div>
+            <div id="br-view" class="flex-1 relative overflow-hidden bg-white"></div>
+          </div>
+        `;
+
+        const tabsBar = container.querySelector('#br-tabs-bar');
+        const urlInput = container.querySelector('#br-url');
+        const view = container.querySelector('#br-view');
+        const extLink = container.querySelector('#br-ext');
+        const notice = container.querySelector('#br-notice');
+        const noticeLink = container.querySelector('#br-notice-link');
+
+        function renderTabs() {
+          tabsBar.innerHTML = '';
+          tabs.forEach(t => {
+            const btn = document.createElement('div');
+            btn.className = `flex items-center gap-1.5 px-2.5 py-1 rounded-t-md border border-b-0 cursor-pointer max-w-[150px] shrink-0 ${t.id === activeTabId ? 'font-bold' : 'opacity-70 hover:opacity-100'}`;
+            btn.style.background = t.id === activeTabId ? 'var(--win-surface)' : 'transparent';
+            btn.style.borderColor = 'var(--win-border)';
+            btn.innerHTML = `<span class="truncate text-[11px]">${t.title}</span>${tabs.length > 1 ? '<button class="br-tab-close hover:text-red-500 ml-1">✕</button>' : ''}`;
+            btn.onclick = () => { activeTabId = t.id; loadUrl(getTab().history[getTab().hIdx], false); renderTabs(); };
+            const closeBtn = btn.querySelector('.br-tab-close');
+            if (closeBtn) {
+              closeBtn.onclick = (e) => {
+                e.stopPropagation();
+                tabs = tabs.filter(x => x.id !== t.id);
+                if (activeTabId === t.id) activeTabId = tabs[0].id;
+                renderTabs();
+                loadUrl(getTab().history[getTab().hIdx], false);
+              };
+            }
+            tabsBar.appendChild(btn);
+          });
+          const addBtn = document.createElement('button');
+          addBtn.className = 'px-2 py-0.5 rounded hover:bg-slate-500/20 font-bold text-xs cursor-pointer shrink-0';
+          addBtn.textContent = '+';
+          addBtn.title = 'Nueva pestaña';
+          addBtn.onclick = () => {
+            const nt = { id: nextTabId++, title: 'Nueva pestaña', history: [homeUrl], hIdx: 0 };
+            tabs.push(nt);
+            activeTabId = nt.id;
+            renderTabs();
+            loadUrl(homeUrl, false);
+          };
+          tabsBar.appendChild(addBtn);
+        }
+
+        function renderGoogleHome(query = '') {
+          notice.classList.add('hidden');
+          getTab().title = query ? `Buscar: ${query}` : 'Google';
+          renderTabs();
+          view.innerHTML = `
+            <div class="h-full w-full overflow-y-auto flex flex-col items-center p-6 text-slate-800 bg-white">
+              <div class="text-5xl font-bold tracking-tight my-4 select-none">
+                <span class="text-blue-600">G</span><span class="text-red-500">o</span><span class="text-amber-400">o</span><span class="text-blue-600">g</span><span class="text-green-600">l</span><span class="text-red-500">e</span>
+              </div>
+              <form id="g-form" class="w-full max-w-md flex gap-2 mb-4">
+                <input id="g-q" type="text" value="${query.replace(/"/g, '&quot;')}" placeholder="Buscar en vivo (Wikipedia + Google + YouTube)..."
+                  class="flex-1 px-4 py-2 rounded-full border border-slate-300 shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm selectable" />
+                <button type="submit" class="px-4 py-2 rounded-full bg-blue-600 hover:bg-blue-700 text-white font-semibold cursor-pointer">Buscar</button>
+              </form>
+              <div id="g-results" class="w-full max-w-lg space-y-2 text-xs"></div>
+            </div>
+          `;
+          const gForm = view.querySelector('#g-form');
+          const gQ = view.querySelector('#g-q');
+          const gRes = view.querySelector('#g-results');
+
+          const showResults = async (q) => {
+            if (!q) return;
+            const enc = encodeURIComponent(q);
+            gRes.innerHTML = `
+              <div class="p-3 rounded-lg border border-slate-200 bg-slate-50 space-y-2">
+                <div class="font-bold text-slate-700">Búsqueda rápida para "${q}":</div>
+                <div class="flex flex-wrap gap-2">
+                  <a href="https://www.google.com/search?q=${enc}" target="_blank" rel="noopener" class="px-3 py-1.5 rounded-full bg-blue-600 text-white font-semibold">🔍 Google ↗</a>
+                  <a href="https://www.youtube.com/results?search_query=${enc}" target="_blank" rel="noopener" class="px-3 py-1.5 rounded-full bg-red-600 text-white font-semibold">▶️ YouTube ↗</a>
+                  <button id="g-wiki-direct" class="px-3 py-1.5 rounded-full bg-emerald-600 text-white font-semibold cursor-pointer">📚 Abrir Wikipedia aquí</button>
+                </div>
+                <div id="g-live-list" class="pt-2 space-y-1.5 text-slate-600">Buscando resultados reales en Wikipedia...</div>
+              </div>
+            `;
+            gRes.querySelector('#g-wiki-direct').onclick = () => navigate(`https://es.wikipedia.org/wiki/Special:Search?search=${enc}`);
+            try {
+              const res = await fetch(`https://es.wikipedia.org/w/api.php?action=query&list=search&srsearch=${enc}&format=json&origin=*&srlimit=5`);
+              const data = await res.json();
+              const liveList = gRes.querySelector('#g-live-list');
+              const items = data?.query?.search || [];
+              if (!items.length) {
+                liveList.textContent = 'No se encontraron artículos directos. Prueba los enlaces de arriba.';
+                return;
+              }
+              liveList.innerHTML = '';
+              items.forEach(item => {
+                const card = document.createElement('button');
+                card.className = 'block w-full text-left p-2 rounded border border-slate-200 bg-white hover:bg-blue-50 cursor-pointer';
+                const cleanSnippet = (item.snippet || '').replace(/<[^>]+>/g, '');
+                card.innerHTML = `<div class="font-bold text-blue-700">${item.title}</div><div class="text-[11px] text-slate-500 line-clamp-2">${cleanSnippet}...</div>`;
+                card.onclick = () => navigate(`https://es.wikipedia.org/wiki/${encodeURIComponent(item.title)}`);
+                liveList.appendChild(card);
+              });
+            } catch {
+              const liveList = gRes.querySelector('#g-live-list');
+              if (liveList) liveList.textContent = 'Sin conexión a la API de búsqueda en este entorno.';
+            }
+          };
+
+          gForm.onsubmit = (e) => {
+            e.preventDefault();
+            showResults(gQ.value.trim());
+          };
+          if (query) showResults(query);
+        }
+
+        function loadUrl(rawUrl, push = true) {
+          const tab = getTab();
+          let target = (rawUrl || '').trim();
+          if (!target) target = homeUrl;
+          if (!target.startsWith('http://') && !target.startsWith('https://') && !target.startsWith('retro://')) {
+            if (target.includes('.') && !target.includes(' ')) {
+              target = 'https://' + target;
+            } else {
+              const qUrl = `retro://google?q=${target}`;
+              urlInput.value = qUrl;
+              if (push) { tab.history = tab.history.slice(0, tab.hIdx + 1); tab.history.push(qUrl); tab.hIdx++; }
+              renderGoogleHome(target);
+              return;
+            }
+          }
+          urlInput.value = target;
+          if (push) { tab.history = tab.history.slice(0, tab.hIdx + 1); tab.history.push(target); tab.hIdx++; }
+
+          if (target === homeUrl || target.startsWith('retro://google')) {
+            const q = target.includes('?q=') ? target.split('?q=')[1] : '';
+            extLink.href = 'https://www.google.com';
+            renderGoogleHome(q);
+            return;
+          }
+          if (target === selfUrl) {
+            notice.classList.add('hidden');
+            tab.title = 'RetroOS (Local)';
+            renderTabs();
+            extLink.href = window.location.href;
+            view.innerHTML = '';
+            const ifr = document.createElement('iframe');
+            ifr.className = 'w-full h-full border-0 bg-black';
+            if (vmLevel < MAX_VM_LEVEL) {
+              ifr.srcdoc = getSourceHTML(vmLevel + 1);
+            } else {
+              view.innerHTML = '<div class="h-full flex items-center justify-center p-6 text-center text-slate-700 font-bold">Límite seguro de recursión alcanzado.</div>';
+              return;
+            }
+            view.appendChild(ifr);
+            return;
+          }
+
+          try { tab.title = new URL(target).hostname.replace('www.', ''); } catch { tab.title = 'Web'; }
+          renderTabs();
+          extLink.href = target;
+          noticeLink.href = target;
+          const mayBlock = /google\.com|github\.com|facebook\.com|instagram\.com|x\.com|twitter\.com/i.test(target);
+          notice.classList.toggle('hidden', !mayBlock);
+          view.innerHTML = `<iframe src="${target}" class="w-full h-full border-0 bg-white" sandbox="allow-scripts allow-same-origin allow-forms allow-popups"></iframe>`;
+        }
+
+        const navigate = (u) => loadUrl(u, true);
+        container.querySelector('#br-go').onclick = () => navigate(urlInput.value);
+        urlInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') navigate(urlInput.value); });
+        container.querySelector('#br-home').onclick = () => navigate(homeUrl);
+        container.querySelector('#br-reload').onclick = () => loadUrl(getTab().history[getTab().hIdx], false);
+        container.querySelector('#br-back').onclick = () => { const t = getTab(); if (t.hIdx > 0) { t.hIdx--; loadUrl(t.history[t.hIdx], false); } };
+        container.querySelector('#br-fwd').onclick = () => { const t = getTab(); if (t.hIdx < t.history.length - 1) { t.hIdx++; loadUrl(t.history[t.hIdx], false); } };
+        container.querySelectorAll('.br-bm').forEach(b => b.onclick = () => navigate(b.dataset.url));
+
+        renderTabs();
+        loadUrl(getTab().history[0], false);
+      }
+
+      // --- EXPLORADOR DE ARCHIVOS (CON PAPELERA Y GESTIÓN REAL) ---
+      function mountExplorer(container) {
+        let activeFolder = state.currentFolder || 'Documentos';
+        container.innerHTML = `
+          <div class="flex flex-col h-full text-xs sm:text-sm">
+            <div class="px-2.5 py-1.5 border-b flex flex-wrap items-center gap-1.5 text-xs" style="border-color: var(--win-border); background: var(--win-bg);">
+              <span class="px-2 py-0.5 rounded border font-mono flex-1 min-w-[120px]" style="background: var(--win-surface); border-color: var(--win-border);" id="exp-path">C:\\${activeFolder}</span>
+              <button id="exp-new-file" class="px-2 py-1 rounded bg-blue-600 hover:bg-blue-700 text-white font-semibold cursor-pointer">+ Archivo</button>
+              <button id="exp-new-folder" class="px-2 py-1 rounded bg-slate-500/20 hover:bg-slate-500/30 font-semibold cursor-pointer">+ Carpeta</button>
+              <button id="exp-empty-trash" class="hidden px-2 py-1 rounded bg-red-600 hover:bg-red-700 text-white font-semibold cursor-pointer">Vaciar Papelera</button>
+            </div>
+            <div class="flex flex-1 overflow-hidden">
+              <div class="w-36 sm:w-44 border-r p-2 space-y-1 overflow-y-auto shrink-0" style="border-color: var(--win-border); background: var(--win-bg);" id="exp-sidebar"></div>
+              <div class="flex-1 p-3 grid grid-cols-2 sm:grid-cols-3 gap-2 content-start overflow-y-auto" id="exp-files"></div>
+            </div>
+          </div>
+        `;
+        const sidebar = container.querySelector('#exp-sidebar');
+        const filesEl = container.querySelector('#exp-files');
+        const pathEl = container.querySelector('#exp-path');
+        const emptyTrashBtn = container.querySelector('#exp-empty-trash');
+
+        container.querySelector('#exp-new-file').onclick = () => {
+          if (activeFolder === '__TRASH__') return;
+          const name = `archivo_${Date.now().toString().slice(-4)}.txt`;
+          const file = { name, content: '' };
+          state.fs[activeFolder].push(file);
+          persistState();
+          render();
+          createWindow('notepad', `Bloc de Notas - ${name}`, { folder: activeFolder, file });
+        };
+
+        container.querySelector('#exp-new-folder').onclick = () => {
+          const name = `Carpeta_${Object.keys(state.fs).length + 1}`;
+          if (!state.fs[name]) { state.fs[name] = []; persistState(); }
+          activeFolder = name;
+          render();
+        };
+
+        emptyTrashBtn.onclick = () => {
+          state.trash = [];
+          persistState();
+          playSound('trash');
+          render();
+        };
+
+        function render() {
+          const isTrash = activeFolder === '__TRASH__';
+          pathEl.textContent = isTrash ? 'C:\\Papelera de Reciclaje' : `C:\\${activeFolder}`;
+          emptyTrashBtn.classList.toggle('hidden', !isTrash || state.trash.length === 0);
+
+          sidebar.innerHTML = '';
+          Object.keys(state.fs).forEach(folder => {
+            const btn = document.createElement('button');
+            btn.className = `w-full flex items-center gap-2 px-2 py-1.5 rounded text-left text-xs cursor-pointer transition ${folder === activeFolder ? 'bg-blue-600 text-white font-semibold' : 'hover:bg-blue-500/10'}`;
+            btn.innerHTML = `<span>${folder === 'Secretos' ? '🔒' : '📁'}</span><span class="truncate">${folder}</span>`;
+            btn.onclick = () => { activeFolder = folder; state.currentFolder = folder; render(); };
+            sidebar.appendChild(btn);
+          });
+
+          const trashBtn = document.createElement('button');
+          trashBtn.className = `w-full flex items-center justify-between px-2 py-1.5 mt-2 border-t pt-2 rounded text-left text-xs cursor-pointer transition ${isTrash ? 'bg-red-600 text-white font-semibold' : 'hover:bg-red-500/10'}`;
+          trashBtn.style.borderColor = 'var(--win-border)';
+          trashBtn.innerHTML = `<span class="flex items-center gap-2"><span>🗑️</span><span>Papelera</span></span><span class="text-[10px]">${state.trash.length}</span>`;
+          trashBtn.onclick = () => { activeFolder = '__TRASH__'; render(); };
+          sidebar.appendChild(trashBtn);
+
+          filesEl.innerHTML = '';
+          if (isTrash) {
+            if (!state.trash.length) {
+              filesEl.innerHTML = '<div class="col-span-full text-center text-xs py-10 opacity-60">La Papelera de Reciclaje está vacía.</div>';
+              return;
+            }
+            state.trash.forEach((item, idx) => {
+              const card = document.createElement('div');
+              card.className = 'flex flex-col items-center p-2.5 rounded-lg border text-center gap-1.5';
+              card.style.borderColor = 'var(--win-border)';
+              card.innerHTML = `<span class="text-2xl">🗑️</span><span class="text-[11px] break-all">${item.file.name}</span><div class="flex gap-1"><button class="res-btn px-1.5 py-0.5 rounded bg-emerald-600 text-white text-[10px] cursor-pointer">Restaurar</button></div>`;
+              card.querySelector('.res-btn').onclick = () => {
+                if (!state.fs[item.folder]) state.fs[item.folder] = [];
+                state.fs[item.folder].push(item.file);
+                state.trash.splice(idx, 1);
+                persistState();
+                playSound('click');
+                render();
+              };
+              filesEl.appendChild(card);
+            });
+            return;
+          }
+
+          const files = state.fs[activeFolder] || [];
+          files.forEach((file, idx) => {
+            const card = document.createElement('div');
+            card.className = 'group relative flex flex-col items-center p-2.5 rounded-lg border border-transparent hover:border-blue-400/50 hover:bg-blue-500/10 cursor-pointer transition text-center';
+            card.innerHTML = `
+              <button class="del-btn hidden group-hover:flex absolute top-1 right-1 w-5 h-5 items-center justify-center rounded bg-red-500/80 text-white text-[10px] cursor-pointer" title="Enviar a la Papelera">✕</button>
+              <span class="text-3xl mb-1">${file.name.includes('NO_ABRIR') ? '⚠️' : '📄'}</span>
+              <span class="text-[11px] break-all">${file.name}</span>
+            `;
+            card.querySelector('.del-btn').onclick = (e) => {
+              e.stopPropagation();
+              state.trash.push({ folder: activeFolder, file });
+              files.splice(idx, 1);
+              persistState();
+              playSound('trash');
+              render();
+            };
+            card.onclick = () => createWindow('notepad', `Bloc de Notas - ${file.name}`, { folder: activeFolder, file });
+            filesEl.appendChild(card);
+          });
+        }
+        render();
+      }
+
+      // --- BLOC DE NOTAS (CON DESCARGA .TXT) ---
+      function mountNotepad(container, payload) {
+        let fileName = payload?.file?.name || 'nueva_nota.txt';
+        let content = payload?.file?.content || '';
+        const folder = payload?.folder || 'Documentos';
+
+        container.innerHTML = `
+          <div class="flex flex-col h-full">
+            <div class="p-1.5 border-b flex flex-wrap items-center gap-1.5 text-xs" style="border-color: var(--win-border); background: var(--win-bg);">
+              <input type="text" id="np-filename" value="${fileName}" class="px-2 py-1 rounded border text-xs flex-1 min-w-[120px]" style="background: var(--win-surface); border-color: var(--win-border); color: var(--win-text);" />
+              <button id="np-new" class="px-2.5 py-1 rounded bg-slate-500/20 hover:bg-slate-500/30 font-medium cursor-pointer">Nuevo</button>
+              <button id="np-save" class="px-2.5 py-1 rounded bg-blue-600 hover:bg-blue-700 text-white font-medium cursor-pointer">Guardar</button>
+              <button id="np-dl" class="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white font-medium cursor-pointer">↓ .txt</button>
+            </div>
+            <textarea id="np-text" class="flex-1 w-full p-3 font-mono text-xs sm:text-sm resize-none focus:outline-none selectable" style="background: var(--win-surface); color: var(--win-text);" placeholder="Escribe tus notas aquí..."></textarea>
+            <div id="np-status" class="px-2 py-1 text-[11px] border-t" style="border-color: var(--win-border); color: var(--win-muted);">Listo • Se guarda en memoria (${folder})</div>
+          </div>
+        `;
+        const textarea = container.querySelector('#np-text');
+        const nameInput = container.querySelector('#np-filename');
+        const status = container.querySelector('#np-status');
+        textarea.value = content;
+
+        container.querySelector('#np-new').onclick = () => {
+          nameInput.value = `nota_${Date.now().toString().slice(-3)}.txt`;
+          textarea.value = '';
+          status.textContent = 'Nuevo documento creado.';
+        };
+        container.querySelector('#np-save').onclick = () => {
+          const name = nameInput.value.trim() || 'sin_titulo.txt';
+          const list = state.fs[folder] || state.fs['Documentos'];
+          const existing = list.find(f => f.name === name);
+          if (existing) {
+            existing.content = textarea.value;
+          } else {
+            list.push({ name, content: textarea.value });
+          }
+          persistState();
+          playSound('click');
+          status.textContent = `Guardado "${name}" en C:\\${folder} (localStorage) ✓`;
+        };
+        container.querySelector('#np-dl').onclick = () => {
+          const name = nameInput.value.trim() || 'nota.txt';
+          const blob = new Blob([textarea.value], { type: 'text/plain;charset=utf-8' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = name.endsWith('.txt') ? name : `${name}.txt`;
+          a.click();
+          URL.revokeObjectURL(url);
+        };
+      }
+
+      // --- REPRODUCTOR DE MÚSICA / YOUTUBE ---
+      function mountMusic(container, winObj) {
+        let audioCtx = null, synthTimer = null, playing = false;
+        container.innerHTML = `
+          <div class="flex flex-col h-full p-3 gap-3 text-xs">
+            <div class="p-3 rounded-lg border flex items-center justify-between" style="background: var(--win-bg); border-color: var(--win-border);">
+              <div>
+                <div class="font-bold text-sm">🎶 Retro Synthwave Radio</div>
+                <div class="text-[11px]" style="color: var(--win-muted);" id="mu-status">Detenido • Web Audio API</div>
+              </div>
+              <button id="mu-toggle" class="px-4 py-2 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold cursor-pointer">▶ Reproducir</button>
+            </div>
+            <div class="flex gap-1.5">
+              <input id="yt-input" type="text" placeholder="ID o enlace de YouTube (ej: jfKfPfyJRdk)" value="jfKfPfyJRdk"
+                class="flex-1 px-2.5 py-1.5 rounded border text-xs selectable" style="background: var(--win-surface); border-color: var(--win-border); color: var(--win-text);" />
+              <button id="yt-load" class="px-3 py-1.5 rounded bg-red-600 hover:bg-red-700 text-white font-semibold cursor-pointer">Cargar YT</button>
+            </div>
+            <div class="flex-1 rounded-lg overflow-hidden bg-black border border-slate-700">
+              <iframe id="yt-frame" class="w-full h-full border-0" src="https://www.youtube.com/embed/jfKfPfyJRdk" allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+            </div>
+          </div>
+        `;
+        const toggleBtn = container.querySelector('#mu-toggle');
+        const statusEl = container.querySelector('#mu-status');
+        const notes = [261.63, 329.63, 392.00, 493.88, 392.00, 329.63, 293.66, 349.23];
+        let step = 0;
+
+        const stopSynth = () => {
+          playing = false;
+          clearInterval(synthTimer);
+          synthTimer = null;
+          toggleBtn.textContent = '▶ Reproducir';
+          statusEl.textContent = 'Detenido • Web Audio API';
+        };
+
+        toggleBtn.onclick = () => {
+          if (playing) { stopSynth(); return; }
+          if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          playing = true;
+          toggleBtn.textContent = '⏸ Pausar';
+          statusEl.textContent = 'Reproduciendo bucle synthwave...';
+          synthTimer = setInterval(() => {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.value = notes[step % notes.length];
+            gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.32);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start();
+            osc.stop(audioCtx.currentTime + 0.34);
+            step++;
+          }, 360);
+        };
+
+        container.querySelector('#yt-load').onclick = () => {
+          const val = container.querySelector('#yt-input').value.trim();
+          const match = val.match(/(?:v=|youtu\.be\/|embed\/)([a-zA-Z0-9_-]{11})/) || [null, val];
+          const id = match[1] || 'jfKfPfyJRdk';
+          container.querySelector('#yt-frame').src = `https://www.youtube.com/embed/${id}`;
+        };
+
+        winObj.cleanup = stopSynth;
+      }
+
+      // --- TERMINAL CON MATRIX ---
+      function mountTerminal(container, winObj) {
+        container.innerHTML = `
+          <div class="relative flex flex-col h-full bg-[#090d16] text-emerald-400 font-mono text-xs p-2.5 overflow-hidden">
+            <canvas id="matrix-canvas" class="hidden absolute inset-0 w-full h-full z-10"></canvas>
+            <button id="matrix-stop" class="hidden absolute top-2 right-2 z-20 px-2.5 py-1 rounded bg-red-600 hover:bg-red-700 text-white text-xs font-sans font-bold cursor-pointer">Detener Matrix (ESC)</button>
+            <div id="term-out" class="flex-1 overflow-y-auto whitespace-pre-wrap space-y-1 pb-2 selectable"></div>
+            <div class="flex items-center gap-1.5 border-t border-emerald-900 pt-2">
+              <span class="text-sky-400 shrink-0">${state.user.split(' ')[0]}@retro:~$</span>
+              <input id="term-in" type="text" autocomplete="off" class="flex-1 bg-transparent text-emerald-300 focus:outline-none selectable" placeholder="Escribe 'help'..." />
+            </div>
+          </div>
+        `;
+        const out = container.querySelector('#term-out');
+        const input = container.querySelector('#term-in');
+        const canvas = container.querySelector('#matrix-canvas');
+        const stopBtn = container.querySelector('#matrix-stop');
+        let matrixInterval = null;
+
+        const print = (txt, color = '') => {
+          const line = document.createElement('div');
+          if (color) line.className = color;
+          line.textContent = txt;
+          out.appendChild(line);
+          out.scrollTop = out.scrollHeight;
+        };
+
+        print('RetroOS Terminal v1.2 — Escribe "help" para ver los comandos.', 'text-slate-300');
+
+        function stopMatrix() {
+          if (matrixInterval) {
+            clearInterval(matrixInterval);
+            matrixInterval = null;
+          }
+          canvas.classList.add('hidden');
+          stopBtn.classList.add('hidden');
+          input.focus();
+        }
+        stopBtn.onclick = stopMatrix;
+        winObj.cleanup = stopMatrix;
+
+        function startMatrix() {
+          canvas.classList.remove('hidden');
+          stopBtn.classList.remove('hidden');
+          const ctx = canvas.getContext('2d');
+          canvas.width = container.clientWidth || 500;
+          canvas.height = container.clientHeight || 320;
+          const cols = Math.floor(canvas.width / 14);
+          const drops = Array(cols).fill(1);
+          const chars = '01アイウエオカキクケコRETROOS98XP';
+
+          matrixInterval = setInterval(() => {
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.06)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = '#00ff66';
+            ctx.font = '13px monospace';
+            for (let i = 0; i < drops.length; i++) {
+              const ch = chars[Math.floor(Math.random() * chars.length)];
+              ctx.fillText(ch, i * 14, drops[i] * 14);
+              if (drops[i] * 14 > canvas.height && Math.random() > 0.975) drops[i] = 0;
+              drops[i]++;
+            }
+          }, 40);
+        }
+
+        input.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape') { stopMatrix(); return; }
+          if (e.key !== 'Enter') return;
+          const raw = input.value.trim();
+          input.value = '';
+          if (!raw) return;
+          print(`$ ${raw}`, 'text-sky-400');
+
+          const parts = raw.split(/\s+/);
+          const cmd = parts[0].toLowerCase();
+          const arg = parts.slice(1).join(' ');
+
+          if (cmd === 'help') {
+            print('Comandos disponibles:\n  help            - Muestra esta ayuda\n  clear           - Limpia la pantalla\n  date            - Fecha y hora actual\n  whoami          - Muestra el usuario actual\n  ls              - Lista carpetas y archivos\n  cat <archivo>   - Lee un archivo (ej: cat bienvenida.txt)\n  mkdir <carpeta> - Crea una nueva carpeta\n  touch <archivo> - Crea un archivo vacío en Documentos\n  rm <archivo>    - Envía un archivo a la Papelera\n  echo <texto>    - Imprime texto en pantalla\n  open <app>      - Abre una app (browser, paint, music, taskmgr, snake, mines, calc, vm)\n  google <texto>  - Busca en RetroChrome\n  calc <expr>     - Calcula una expresión (ej: calc 12*8)\n  matrix          - Efecto lluvia de código Matrix');
+          } else if (cmd === 'clear') {
+            out.innerHTML = '';
+          } else if (cmd === 'date') {
+            print(new Date().toString());
+          } else if (cmd === 'whoami') {
+            print(`${state.user} (VM Nivel ${vmLevel})`);
+          } else if (cmd === 'ls') {
+            Object.entries(state.fs).forEach(([folder, files]) => {
+              print(`📁 ${folder}/`, 'text-amber-300');
+              files.forEach(f => print(`   - ${f.name}`));
+            });
+          } else if (cmd === 'mkdir') {
+            if (!arg) { print('Uso: mkdir <nombre_carpeta>', 'text-amber-400'); return; }
+            if (state.fs[arg]) { print(`La carpeta "${arg}" ya existe.`, 'text-amber-400'); return; }
+            state.fs[arg] = [];
+            persistState();
+            print(`Carpeta "${arg}" creada ✓`, 'text-emerald-300');
+          } else if (cmd === 'touch') {
+            if (!arg) { print('Uso: touch <nombre_archivo>', 'text-amber-400'); return; }
+            state.fs['Documentos'].push({ name: arg, content: '' });
+            persistState();
+            print(`Archivo "${arg}" creado en Documentos ✓`, 'text-emerald-300');
+          } else if (cmd === 'rm') {
+            if (!arg) { print('Uso: rm <nombre_archivo>', 'text-amber-400'); return; }
+            let removed = false;
+            Object.entries(state.fs).forEach(([folder, list]) => {
+              const i = list.findIndex(x => x.name.toLowerCase() === arg.toLowerCase());
+              if (i !== -1 && !removed) {
+                state.trash.push({ folder, file: list[i] });
+                list.splice(i, 1);
+                removed = true;
+              }
+            });
+            if (removed) { persistState(); playSound('trash'); print(`"${arg}" enviado a la Papelera 🗑️`, 'text-amber-300'); }
+            else { print(`Archivo no encontrado: ${arg}`, 'text-red-400'); }
+          } else if (cmd === 'cat') {
+            if (!arg) { print('Uso: cat <nombre_archivo>', 'text-amber-400'); return; }
+            let found = null;
+            Object.values(state.fs).forEach(list => {
+              const f = list.find(x => x.name.toLowerCase() === arg.toLowerCase());
+              if (f) found = f;
+            });
+            print(found ? found.content : `Archivo no encontrado: ${arg}`, found ? '' : 'text-red-400');
+          } else if (cmd === 'echo') {
+            print(arg);
+          } else if (cmd === 'open') {
+            const target = APPS.find(a => a.id === arg.toLowerCase());
+            if (target) { openApp(target.id); print(`Abriendo ${target.fullName}...`, 'text-emerald-300'); }
+            else { print(`App no encontrada: ${arg}. Opciones: ${APPS.map(a => a.id).join(', ')}`, 'text-red-400'); }
+          } else if (cmd === 'google') {
+            openApp('browser', { url: `retro://google?q=${arg}` });
+            print(`Abriendo búsqueda en Google: "${arg}"`, 'text-sky-300');
+          } else if (cmd === 'calc') {
+            try {
+              const sanitized = arg.replace(/[^0-9+\-*/.()]/g, '');
+              const res = Function(`"use strict"; return (${sanitized || 0})`)();
+              print(`= ${res}`, 'text-amber-300');
+            } catch { print('Expresión inválida', 'text-red-400'); }
+          } else if (cmd === 'matrix') {
+            startMatrix();
+          } else if (cmd === 'vm') {
+            openApp('vm');
+          } else {
+            print(`Comando no reconocido: "${cmd}". Escribe "help".`, 'text-red-400');
+          }
+        });
+      }
+
+      // --- CALCULADORA ---
+      function mountCalculator(container) {
+        let expr = '';
+        container.innerHTML = `
+          <div class="flex flex-col h-full p-2.5 gap-2">
+            <div id="calc-disp" class="w-full h-14 rounded-lg border px-3 flex items-center justify-end font-mono text-2xl font-bold overflow-hidden" style="background: var(--win-bg); border-color: var(--win-border);">0</div>
+            <div class="grid grid-cols-4 gap-1.5 flex-1 text-sm font-semibold" id="calc-keys"></div>
+          </div>
+        `;
+        const disp = container.querySelector('#calc-disp');
+        const keysEl = container.querySelector('#calc-keys');
+        const keys = ['C', '⌫', '/', '*', '7', '8', '9', '-', '4', '5', '6', '+', '1', '2', '3', '=', '0', '.'];
+
+        keys.forEach(k => {
+          const btn = document.createElement('button');
+          const isOp = ['/', '*', '-', '+', '='].includes(k);
+          const isCtrl = ['C', '⌫'].includes(k);
+          btn.className = `rounded-lg border cursor-pointer active:scale-95 transition flex items-center justify-center ${
+            k === '=' ? 'bg-blue-600 text-white border-blue-700 row-span-2' :
+            k === '0' ? 'col-span-2' :
+            isOp ? 'bg-indigo-500/20 border-indigo-400/40' :
+            isCtrl ? 'bg-red-500/15 text-red-500 border-red-400/30' : ''
+          }`;
+          if (!isOp && !isCtrl && k !== '=') {
+            btn.style.background = 'var(--btn-bg)';
+            btn.style.borderColor = 'var(--win-border)';
+          }
+          btn.textContent = k;
+          btn.onclick = () => {
+            if (k === 'C') { expr = ''; }
+            else if (k === '⌫') { expr = expr.slice(0, -1); }
+            else if (k === '=') {
+              try {
+                const sanitized = expr.replace(/[^0-9+\-*/.]/g, '');
+                const res = Function(`"use strict"; return (${sanitized || 0})`)();
+                expr = Number.isFinite(res) ? String(Number(res.toFixed(8))) : 'Error';
+              } catch { expr = 'Error'; }
+            } else {
+              if (expr === 'Error') expr = '';
+              expr += k;
+            }
+            disp.textContent = expr || '0';
+          };
+          keysEl.appendChild(btn);
+        });
+      }
+
+      // --- SNAKE RETRO ---
+      function mountSnake(container, winObj) {
+        container.innerHTML = `
+          <div class="flex flex-col items-center justify-between h-full p-2.5 gap-2">
+            <div class="w-full flex items-center justify-between text-xs font-bold">
+              <span>Puntuación: <span id="sn-score" class="text-emerald-500">0</span></span>
+              <button id="sn-restart" class="px-2.5 py-1 rounded bg-blue-600 hover:bg-blue-700 text-white cursor-pointer">Reiniciar</button>
+            </div>
+            <canvas id="sn-canvas" width="280" height="280" class="rounded-lg border-2 border-slate-700 bg-slate-950 shadow-inner"></canvas>
+            <div class="grid grid-cols-3 gap-1 w-36 text-xs">
+              <div></div><button data-dir="U" class="sn-btn py-1.5 rounded bg-slate-500/25 font-bold cursor-pointer">▲</button><div></div>
+              <button data-dir="L" class="sn-btn py-1.5 rounded bg-slate-500/25 font-bold cursor-pointer">◀</button>
+              <button data-dir="D" class="sn-btn py-1.5 rounded bg-slate-500/25 font-bold cursor-pointer">▼</button>
+              <button data-dir="R" class="sn-btn py-1.5 rounded bg-slate-500/25 font-bold cursor-pointer">▶</button>
+            </div>
+          </div>
+        `;
+        const canvas = container.querySelector('#sn-canvas');
+        const ctx = canvas.getContext('2d');
+        const scoreEl = container.querySelector('#sn-score');
+        const grid = 14, cell = 20;
+        let snake, dir, food, score, alive, loop;
+
+        function reset() {
+          snake = [{ x: 6, y: 7 }, { x: 5, y: 7 }, { x: 4, y: 7 }];
+          dir = { x: 1, y: 0 };
+          score = 0;
+          alive = true;
+          scoreEl.textContent = score;
+          spawnFood();
+          clearInterval(loop);
+          loop = setInterval(tick, 130);
+        }
+
+        function spawnFood() {
+          food = { x: Math.floor(Math.random() * grid), y: Math.floor(Math.random() * grid) };
+        }
+
+        function tick() {
+          if (!alive) return;
+          const head = { x: snake[0].x + dir.x, y: snake[0].y + dir.y };
+          if (head.x < 0 || head.y < 0 || head.x >= grid || head.y >= grid || snake.some(s => s.x === head.x && s.y === head.y)) {
+            alive = false;
+            ctx.fillStyle = 'rgba(0,0,0,0.65)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = '#fff';
+            ctx.font = 'bold 20px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('¡Juego Terminado!', 140, 140);
+            return;
+          }
+          snake.unshift(head);
+          if (head.x === food.x && head.y === food.y) {
+            score += 10;
+            scoreEl.textContent = score;
+            spawnFood();
+          } else {
+            snake.pop();
+          }
+          draw();
+        }
+
+        function draw() {
+          ctx.fillStyle = '#090d16';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          // Comida
+          ctx.fillStyle = '#ef4444';
+          ctx.fillRect(food.x * cell + 2, food.y * cell + 2, cell - 4, cell - 4);
+          // Serpiente
+          snake.forEach((s, i) => {
+            ctx.fillStyle = i === 0 ? '#4ade80' : '#16a34a';
+            ctx.fillRect(s.x * cell + 1, s.y * cell + 1, cell - 2, cell - 2);
+          });
+        }
+
+        const setDir = (d) => {
+          if (d === 'U' && dir.y === 0) dir = { x: 0, y: -1 };
+          if (d === 'D' && dir.y === 0) dir = { x: 0, y: 1 };
+          if (d === 'L' && dir.x === 0) dir = { x: -1, y: 0 };
+          if (d === 'R' && dir.x === 0) dir = { x: 1, y: 0 };
+        };
+
+        const onKey = (e) => {
+          if (state.activeWindowId !== winObj.id) return;
+          if (e.key === 'ArrowUp' || e.key === 'w') setDir('U');
+          if (e.key === 'ArrowDown' || e.key === 's') setDir('D');
+          if (e.key === 'ArrowLeft' || e.key === 'a') setDir('L');
+          if (e.key === 'ArrowRight' || e.key === 'd') setDir('R');
+        };
+        window.addEventListener('keydown', onKey);
+        container.querySelectorAll('.sn-btn').forEach(b => b.onclick = () => setDir(b.dataset.dir));
+        container.querySelector('#sn-restart').onclick = reset;
+        winObj.cleanup = () => { clearInterval(loop); window.removeEventListener('keydown', onKey); };
+        reset();
+      }
+
+      // --- BUSCAMINAS ---
+      function mountMinesweeper(container) {
+        const size = 8, minesCount = 10;
+        let board, revealed, flags, gameOver;
+
+        container.innerHTML = `
+          <div class="flex flex-col items-center p-3 gap-2.5 h-full">
+            <div class="w-full flex items-center justify-between text-xs font-bold">
+              <span>Minas: <span id="ms-left" class="text-red-500">${minesCount}</span></span>
+              <span id="ms-status">🙂 Jugando</span>
+              <button id="ms-reset" class="px-2.5 py-1 rounded bg-blue-600 text-white cursor-pointer">Reiniciar</button>
+            </div>
+            <div id="ms-grid" class="grid grid-cols-8 gap-1 p-1.5 rounded-lg border" style="background: var(--win-bg); border-color: var(--win-border);"></div>
+            <p class="text-[11px]" style="color: var(--win-muted);">Clic izq: descubrir • Clic der: bandera 🚩</p>
+          </div>
+        `;
+        const gridEl = container.querySelector('#ms-grid');
+        const leftEl = container.querySelector('#ms-left');
+        const statusEl = container.querySelector('#ms-status');
+
+        function init() {
+          board = Array(size).fill().map(() => Array(size).fill(0));
+          revealed = Array(size).fill().map(() => Array(size).fill(false));
+          flags = Array(size).fill().map(() => Array(size).fill(false));
+          gameOver = false;
+          statusEl.textContent = '🙂 Jugando';
+
+          let placed = 0;
+          while (placed < minesCount) {
+            const r = Math.floor(Math.random() * size);
+            const c = Math.floor(Math.random() * size);
+            if (board[r][c] !== -1) { board[r][c] = -1; placed++; }
+          }
+          for (let r = 0; r < size; r++) {
+            for (let c = 0; c < size; c++) {
+              if (board[r][c] === -1) continue;
+              let cnt = 0;
+              for (let dr = -1; dr <= 1; dr++) {
+                for (let dc = -1; dc <= 1; dc++) {
+                  const nr = r + dr, nc = c + dc;
+                  if (nr >= 0 && nr < size && nc >= 0 && nc < size && board[nr][nc] === -1) cnt++;
+                }
+              }
+              board[r][c] = cnt;
+            }
+          }
+          render();
+        }
+
+        function reveal(r, c) {
+          if (r < 0 || r >= size || c < 0 || c >= size || revealed[r][c] || flags[r][c]) return;
+          revealed[r][c] = true;
+          if (board[r][c] === 0) {
+            for (let dr = -1; dr <= 1; dr++) {
+              for (let dc = -1; dc <= 1; dc++) reveal(r + dr, c + dc);
+            }
+          }
+        }
+
+        function render() {
+          gridEl.innerHTML = '';
+          let fCount = 0;
+          let unrevealedSafe = 0;
+          for (let r = 0; r < size; r++) {
+            for (let c = 0; c < size; c++) {
+              if (flags[r][c]) fCount++;
+              if (!revealed[r][c] && board[r][c] !== -1) unrevealedSafe++;
+              const cell = document.createElement('button');
+              cell.className = `w-7 h-7 sm:w-8 sm:h-8 rounded text-xs font-bold flex items-center justify-center border cursor-pointer ${
+                revealed[r][c] ? 'bg-slate-200 dark:bg-slate-700 border-slate-300 dark:border-slate-600' : 'bg-slate-400/35 hover:bg-slate-400/50 border-slate-400/60'
+              }`;
+              if (revealed[r][c]) {
+                if (board[r][c] === -1) { cell.textContent = '💣'; cell.classList.add('bg-red-500/80'); }
+                else if (board[r][c] > 0) {
+                  cell.textContent = board[r][c];
+                  const colors = ['', 'text-blue-600', 'text-green-600', 'text-red-600', 'text-purple-700'];
+                  cell.classList.add(colors[board[r][c]] || 'text-slate-900');
+                }
+              } else if (flags[r][c]) {
+                cell.textContent = '🚩';
+              }
+              cell.onclick = () => {
+                if (gameOver || flags[r][c]) return;
+                if (board[r][c] === -1) {
+                  gameOver = true;
+                  for (let i = 0; i < size; i++) for (let j = 0; j < size; j++) if (board[i][j] === -1) revealed[i][j] = true;
+                  statusEl.textContent = '💥 Perdiste';
+                } else {
+                  reveal(r, c);
+                }
+                render();
+              };
+              cell.oncontextmenu = (e) => {
+                e.preventDefault();
+                if (gameOver || revealed[r][c]) return;
+                flags[r][c] = !flags[r][c];
+                render();
+              };
+              gridEl.appendChild(cell);
+            }
+          }
+          leftEl.textContent = minesCount - fCount;
+          if (!gameOver && unrevealedSafe === 0) {
+            gameOver = true;
+            statusEl.textContent = '🎉 ¡Ganaste!';
+          }
+        }
+
+        container.querySelector('#ms-reset').onclick = init;
+        init();
+      }
+
+      // --- AJUSTES ---
+      function mountSettings(container) {
+        const wallpapers = [
+          { id: 'wp-bliss', name: 'Colina XP' },
+          { id: 'wp-teal98', name: 'Clásico 98' },
+          { id: 'wp-sunset', name: 'Atardecer' },
+          { id: 'wp-midnight', name: 'Medianoche' },
+          { id: 'wp-cyber', name: 'Cyber Matrix' }
+        ];
+        container.innerHTML = `
+          <div class="p-4 space-y-4 text-xs sm:text-sm">
+            <div>
+              <h3 class="font-bold mb-1.5">Nombre de usuario</h3>
+              <div class="flex gap-2">
+                <input id="set-user" type="text" value="${state.user}" maxlength="20" class="flex-1 px-2.5 py-1.5 rounded border text-xs selectable" style="background: var(--win-bg); border-color: var(--win-border); color: var(--win-text);" />
+                <button id="set-user-save" class="px-3 py-1.5 rounded bg-blue-600 text-white text-xs font-semibold cursor-pointer">Guardar</button>
+              </div>
+            </div>
+            <div>
+              <h3 class="font-bold mb-1.5">Tema de la interfaz</h3>
+              <div class="flex gap-2">
+                <button id="set-light" class="flex-1 py-2 rounded-lg border font-medium cursor-pointer transition">☀️ Modo Claro</button>
+                <button id="set-dark" class="flex-1 py-2 rounded-lg border font-medium cursor-pointer transition">🌙 Modo Oscuro</button>
+              </div>
+            </div>
+            <div>
+              <h3 class="font-bold mb-1.5">Fondo de pantalla</h3>
+              <div class="grid grid-cols-2 sm:grid-cols-3 gap-2" id="wp-grid"></div>
+            </div>
+            <div class="pt-2 border-t flex flex-wrap justify-between gap-2" style="border-color: var(--win-border);">
+              <button id="set-download-app" class="px-3 py-1.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer">↓ Descargar RetroOS.html</button>
+              <button id="set-reset" class="px-3 py-1.5 rounded bg-red-500/15 hover:bg-red-500/25 text-red-600 dark:text-red-400 text-xs font-semibold cursor-pointer">Restablecer datos locales</button>
+            </div>
+          </div>
+        `;
+        const wpGrid = container.querySelector('#wp-grid');
+        container.querySelector('#set-user-save').onclick = () => {
+          state.user = container.querySelector('#set-user').value.trim() || 'Usuario';
+          document.getElementById('start-username').textContent = state.user;
+          persistState();
+        };
+        container.querySelector('#set-light').onclick = () => { state.theme = 'light'; applyAppearance(); };
+        container.querySelector('#set-dark').onclick = () => { state.theme = 'dark'; applyAppearance(); };
+        container.querySelector('#set-download-app').onclick = () => {
+          const html = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+          const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'RetroOS.html';
+          a.click();
+          URL.revokeObjectURL(url);
+        };
+        container.querySelector('#set-reset').onclick = () => {
+          localStorage.removeItem(STORAGE_KEY);
+          location.reload();
+        };
+
+        wallpapers.forEach(wp => {
+          const btn = document.createElement('button');
+          btn.className = 'flex flex-col rounded-lg overflow-hidden border-2 border-transparent hover:border-blue-500 transition cursor-pointer';
+          btn.innerHTML = `<div class="h-12 w-full ${wp.id}"></div><span class="py-1 text-[11px] font-medium" style="background: var(--win-bg);">${wp.name}</span>`;
+          btn.onclick = () => { state.wallpaper = wp.id; applyAppearance(); };
+          wpGrid.appendChild(btn);
+        });
+      }
+
+      // --- MÁQUINA VIRTUAL (RECURSIVE OS REAL) ---
+      function mountVM(container) {
+        if (vmLevel >= MAX_VM_LEVEL) {
+          container.innerHTML = `
+            <div class="h-full flex flex-col items-center justify-center p-6 text-center bg-slate-900 text-amber-300">
+              <div class="text-5xl mb-3">🌀</div>
+              <h3 class="text-lg font-bold mb-2">¡Límite de Recursión Alcanzado!</h3>
+              <p class="text-xs text-slate-300 max-w-xs">Estás en el Nivel ${vmLevel} de la matriz. Abrir otra computadora dentro de esta podría causar una paradoja espacio-temporal en tu navegador.</p>
+            </div>
+          `;
+          return;
+        }
+        const nextLevel = vmLevel + 1;
+        container.innerHTML = `
+          <div class="flex flex-col h-full bg-black">
+            <div class="px-2.5 py-1 bg-slate-800 text-amber-300 text-[11px] flex items-center justify-between border-b border-slate-700">
+              <span>🖥️ RetroVM Hypervisor — Instancia Real Nivel ${nextLevel} (srcdoc)</span>
+              <span class="text-emerald-400">● Ejecutando</span>
+            </div>
+          </div>
+        `;
+        const ifr = document.createElement('iframe');
+        ifr.className = 'w-full flex-1 border-0 bg-black';
+        ifr.title = `PC Virtual Nivel ${nextLevel}`;
+        ifr.srcdoc = getSourceHTML(nextLevel);
+        container.firstElementChild.appendChild(ifr);
+      }
+
+      // Iniciar el sistema operativo
+      startBoot();
+    })();
+  </script>
+</body>
+</html>
